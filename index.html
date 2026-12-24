@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#12272b">
+    <title>G1729: Geyser Chronograph</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main id="game">
+      <header class="hud" aria-label="Game status">
+        <div class="hud-brand">
+          <h1 class="game-title">G1729: Geyser Chronograph</h1>
+          <p id="startup-status" class="sr-only" aria-live="polite">Loading game…</p>
+        </div>
+        <div class="hud-stats">
+          <div class="stat">
+            <span class="stat-label">Score</span>
+            <span id="hud-score" class="stat-value">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Best</span>
+            <span id="hud-best" class="stat-value">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Combo</span>
+            <span id="hud-combo" class="stat-value">x1</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Hull</span>
+            <span id="hud-hull" class="stat-value" aria-label="Hull integrity">3 / 3</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Time</span>
+            <span id="hud-time" class="stat-value">00:00</span>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-mute" type="button" class="icon-btn" aria-pressed="false" title="Toggle sound (M)">Sound: On</button>
+          <button id="btn-pause" type="button" class="icon-btn" disabled title="Pause game (P)">Pause</button>
+        </div>
+      </header>
+
+      <div class="stage-wrap">
+        <canvas id="game-canvas" width="900" height="540" aria-label="Geyser Chronograph game arena"></canvas>
+
+        <section id="overlay-menu" class="overlay" aria-labelledby="menu-title">
+          <div class="overlay-card">
+            <p class="eyebrow">Geothermal Survival</p>
+            <h2 id="menu-title">Geyser Chronograph</h2>
+            <p class="overlay-desc">
+              Pilot your Chrono-Skiff through erupting geyser vents and falling thermal embers.
+              Collect golden Chrono-Shards to build your multiplier before the basin pressure peaks.
+            </p>
+            <ul class="controls-list">
+              <li><strong>Move:</strong> WASD / Arrow Keys or Drag / Touch</li>
+              <li><strong>Chrono-Dash:</strong> Space or Shift (brief invulnerability)</li>
+              <li><strong>Pause / Mute:</strong> P / M</li>
+            </ul>
+            <button id="btn-start" type="button" class="primary-btn">Launch Skiff</button>
+          </div>
+        </section>
+
+        <section id="overlay-pause" class="overlay hidden" aria-labelledby="pause-title">
+          <div class="overlay-card">
+            <h2 id="pause-title">Chronograph Paused</h2>
+            <p class="overlay-desc">Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume.</p>
+            <div class="overlay-actions">
+              <button id="btn-resume" type="button" class="primary-btn">Resume</button>
+              <button id="btn-restart-pause" type="button" class="secondary-btn">Restart</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="overlay-gameover" class="overlay hidden" aria-labelledby="gameover-title">
+          <div class="overlay-card">
+            <p class="eyebrow">Hull Breached</p>
+            <h2 id="gameover-title">Run Complete</h2>
+            <div class="final-stats">
+              <div>
+                <span class="stat-label">Final Score</span>
+                <strong id="final-score">0</strong>
+              </div>
+              <div>
+                <span class="stat-label">Best Score</span>
+                <strong id="final-best">0</strong>
+              </div>
+              <div>
+                <span class="stat-label">Survived</span>
+                <strong id="final-time">00:00</strong>
+              </div>
+            </div>
+            <button id="btn-restart" type="button" class="primary-btn">Play Again</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
