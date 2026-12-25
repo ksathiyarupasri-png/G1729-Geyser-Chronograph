@@ -3,16 +3,60 @@
 
   const WIDTH = 960;
   const HEIGHT = 600;
+  const STATE = Object.freeze({ MENU: "menu", PLAYING: "playing", PAUSED: "paused", WON: "won", LOST: "lost" });
+  let gameState = STATE.MENU;
   let animationTime = 0;
+  let runTime = 0;
   let previousFrame = 0;
   const canvas = document.getElementById("game-canvas");
   const status = document.getElementById("startup-status");
+  const menuOverlay = document.getElementById("overlay-menu");
+  const pauseOverlay = document.getElementById("overlay-pause");
+  const resultOverlay = document.getElementById("overlay-gameover");
+  const pauseButton = document.getElementById("btn-pause");
   const ctx = canvas && canvas.getContext("2d");
 
   if (!canvas || !ctx) {
     if (status) status.textContent = "Canvas is unavailable. Try a modern browser.";
     return;
   }
+
+  function setState(next) {
+    gameState = next;
+    menuOverlay.classList.toggle("hidden", next !== STATE.MENU);
+    pauseOverlay.classList.toggle("hidden", next !== STATE.PAUSED);
+    resultOverlay.classList.toggle("hidden", next !== STATE.WON && next !== STATE.LOST);
+    pauseButton.disabled = next !== STATE.PLAYING && next !== STATE.PAUSED;
+    pauseButton.textContent = next === STATE.PAUSED ? "Resume" : "Pause";
+  }
+
+  function startGame() {
+    runTime = 0;
+    setState(STATE.PLAYING);
+    if (status) status.textContent = "Calibration started.";
+  }
+
+  function togglePause() {
+    if (gameState === STATE.PLAYING) {
+      setState(STATE.PAUSED);
+    } else if (gameState === STATE.PAUSED) {
+      previousFrame = performance.now();
+      setState(STATE.PLAYING);
+    }
+  }
+
+  document.getElementById("btn-start").addEventListener("click", startGame);
+  document.getElementById("btn-restart").addEventListener("click", startGame);
+  document.getElementById("btn-restart-pause").addEventListener("click", startGame);
+  document.getElementById("btn-resume").addEventListener("click", togglePause);
+  pauseButton.addEventListener("click", togglePause);
+  window.addEventListener("keydown", (event) => {
+    if ((event.code === "KeyP" || event.code === "Escape") && (gameState === STATE.PLAYING || gameState === STATE.PAUSED)) {
+      togglePause();
+    } else if (event.code === "Enter" && (gameState === STATE.MENU || gameState === STATE.WON || gameState === STATE.LOST)) {
+      startGame();
+    }
+  });
 
   function resizeCanvas() {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -66,11 +110,13 @@
     const dt = previousFrame ? Math.min((now - previousFrame) / 1000, 0.05) : 0;
     previousFrame = now;
     animationTime += dt;
+    if (gameState === STATE.PLAYING) runTime += dt;
     draw();
     requestAnimationFrame(frame);
   }
 
   window.addEventListener("resize", resizeCanvas);
+  setState(STATE.MENU);
   resizeCanvas();
   requestAnimationFrame(frame);
   if (status) status.textContent = "Chronograph canvas calibrated.";
