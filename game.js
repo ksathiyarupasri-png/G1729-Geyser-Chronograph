@@ -9,6 +9,7 @@
   let runTime = 0;
   let previousFrame = 0;
   const player = { x: WIDTH / 2, y: 366, radius: 12, angle: 0 };
+  const masterBeat = { period: 2.8, phase: 0, beat: 0 };
   const keys = new Set();
   const pointer = { active: false, x: WIDTH / 2, y: 366 };
   const canvas = document.getElementById("game-canvas");
@@ -110,6 +111,7 @@
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     drawBasins();
+    drawMasterBeat();
 
     ctx.strokeStyle = "rgba(202, 220, 196, 0.045)";
     ctx.lineWidth = 1;
@@ -232,12 +234,55 @@
     }
   }
 
+  function drawMasterBeat() {
+    const x = WIDTH / 2;
+    const y = 93;
+    ctx.fillStyle = "rgba(12, 21, 20, 0.62)";
+    ctx.beginPath();
+    ctx.arc(x, y, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(202, 220, 196, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, 34, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 12; i += 1) {
+      const angle = i * Math.PI / 6 - Math.PI / 2;
+      ctx.strokeStyle = i % 3 === 0 ? "rgba(239, 189, 103, 0.65)" : "rgba(202, 220, 196, 0.35)";
+      ctx.lineWidth = i % 3 === 0 ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(angle) * 28, y + Math.sin(angle) * 28);
+      ctx.lineTo(x + Math.cos(angle) * 32, y + Math.sin(angle) * 32);
+      ctx.stroke();
+    }
+    const angle = masterBeat.phase * Math.PI * 2 - Math.PI / 2;
+    ctx.strokeStyle = "#efbd67";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(angle) * 27, y + Math.sin(angle) * 27);
+    ctx.stroke();
+    ctx.fillStyle = "#f0eadc";
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(240, 234, 220, 0.72)";
+    ctx.font = "700 9px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("MASTER BEAT", x, y + 56);
+  }
+
   function frame(now) {
     const dt = previousFrame ? Math.min((now - previousFrame) / 1000, 0.05) : 0;
     previousFrame = now;
     animationTime += dt;
     if (gameState === STATE.PLAYING) {
       runTime += dt;
+      const previousBeat = masterBeat.beat;
+      masterBeat.phase = (masterBeat.phase + dt / masterBeat.period) % 1;
+      masterBeat.beat = Math.floor(runTime / masterBeat.period);
+      if (masterBeat.beat !== previousBeat) masterBeat.flash = 0.18;
+      masterBeat.flash = Math.max(0, (masterBeat.flash || 0) - dt);
       updatePlayer(dt);
     }
     draw();
