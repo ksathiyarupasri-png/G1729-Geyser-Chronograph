@@ -10,6 +10,8 @@
   let previousFrame = 0;
   const player = { x: WIDTH / 2, y: 366, radius: 12, angle: 0 };
   const masterBeat = { period: 2.8, phase: 0, beat: 0 };
+  let selectedRelay = 0;
+  let relays = createRelays();
   let steam = 100;
   let steamPulse = 0;
   const keys = new Set();
@@ -116,6 +118,7 @@
 
     drawBasins();
     drawMasterBeat();
+    drawRelays();
 
     ctx.strokeStyle = "rgba(202, 220, 196, 0.045)";
     ctx.lineWidth = 1;
@@ -294,6 +297,67 @@
     ctx.fillText("MASTER BEAT", x, y + 56);
   }
 
+  function createRelays() {
+    return [
+      { x: 255, y: 264, phase: 0.18, rate: 1.16, hits: 0, goal: 3, label: "NORTH RELAY", lane: "A" },
+      { x: 705, y: 264, phase: 0.63, rate: 0.84, hits: 0, goal: 3, label: "SOUTH RELAY", lane: "B" },
+    ];
+  }
+
+  function drawRelays() {
+    ctx.setLineDash([3, 8]);
+    ctx.strokeStyle = "rgba(202, 220, 196, 0.17)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(WIDTH / 2, 135);
+    ctx.lineTo(255, 220);
+    ctx.moveTo(WIDTH / 2, 135);
+    ctx.lineTo(705, 220);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    relays.forEach((relay, index) => {
+      const active = index === selectedRelay;
+      ctx.fillStyle = "rgba(14, 23, 22, 0.75)";
+      ctx.beginPath();
+      ctx.arc(relay.x, relay.y, 47, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = relay.hits >= relay.goal ? "#77d6c1" : active ? "#efbd67" : "rgba(202, 220, 196, 0.4)";
+      ctx.lineWidth = active ? 2 : 1;
+      ctx.beginPath();
+      ctx.arc(relay.x, relay.y, 40, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let tick = 0; tick < 8; tick += 1) {
+        const angle = tick * Math.PI / 4 - Math.PI / 2;
+        ctx.strokeStyle = "rgba(202, 220, 196, 0.48)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(relay.x + Math.cos(angle) * 32, relay.y + Math.sin(angle) * 32);
+        ctx.lineTo(relay.x + Math.cos(angle) * 36, relay.y + Math.sin(angle) * 36);
+        ctx.stroke();
+      }
+      const angle = relay.phase * Math.PI * 2 - Math.PI / 2;
+      ctx.strokeStyle = relay.hits >= relay.goal ? "#77d6c1" : "#f0eadc";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(relay.x, relay.y);
+      ctx.lineTo(relay.x + Math.cos(angle) * 29, relay.y + Math.sin(angle) * 29);
+      ctx.stroke();
+      ctx.fillStyle = "#efbd67";
+      ctx.beginPath();
+      ctx.arc(relay.x, relay.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.textAlign = "center";
+      ctx.font = "700 9px Segoe UI, sans-serif";
+      ctx.fillStyle = active ? "#efbd67" : "rgba(240, 234, 220, 0.73)";
+      ctx.fillText(relay.label, relay.x, relay.y + 62);
+      ctx.fillStyle = "#172421";
+      ctx.fillRect(relay.x - 19, relay.y + 71, 38, 3);
+      ctx.fillStyle = "#77d6c1";
+      ctx.fillRect(relay.x - 19, relay.y + 71, 38 * Math.min(1, relay.hits / relay.goal), 3);
+    });
+  }
+
   function frame(now) {
     const dt = previousFrame ? Math.min((now - previousFrame) / 1000, 0.05) : 0;
     previousFrame = now;
@@ -307,6 +371,9 @@
       masterBeat.beat = Math.floor(runTime / masterBeat.period);
       if (masterBeat.beat !== previousBeat) masterBeat.flash = 0.18;
       masterBeat.flash = Math.max(0, (masterBeat.flash || 0) - dt);
+      relays.forEach((relay) => {
+        relay.phase = (relay.phase + dt * relay.rate / masterBeat.period) % 1;
+      });
       updatePlayer(dt);
     }
     draw();
