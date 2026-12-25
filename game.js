@@ -9,6 +9,8 @@
   let runTime = 0;
   let previousFrame = 0;
   const player = { x: WIDTH / 2, y: 366, radius: 12, angle: 0 };
+  const keys = new Set();
+  const pointer = { active: false, x: WIDTH / 2, y: 366 };
   const canvas = document.getElementById("game-canvas");
   const status = document.getElementById("startup-status");
   const menuOverlay = document.getElementById("overlay-menu");
@@ -52,12 +54,45 @@
   document.getElementById("btn-resume").addEventListener("click", togglePause);
   pauseButton.addEventListener("click", togglePause);
   window.addEventListener("keydown", (event) => {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.preventDefault();
+    keys.add(event.code);
+  });
+  window.addEventListener("keyup", (event) => keys.delete(event.code));
+  window.addEventListener("blur", () => {
+    keys.clear();
+    pointer.active = false;
+  });
+  window.addEventListener("keydown", (event) => {
     if ((event.code === "KeyP" || event.code === "Escape") && (gameState === STATE.PLAYING || gameState === STATE.PAUSED)) {
       togglePause();
     } else if (event.code === "Enter" && (gameState === STATE.MENU || gameState === STATE.WON || gameState === STATE.LOST)) {
       startGame();
     }
   });
+
+  function canvasPoint(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - bounds.left) * WIDTH / bounds.width,
+      y: (event.clientY - bounds.top) * HEIGHT / bounds.height,
+    };
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    const point = canvasPoint(event);
+    pointer.active = true;
+    pointer.x = point.x;
+    pointer.y = point.y;
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!pointer.active) return;
+    const point = canvasPoint(event);
+    pointer.x = point.x;
+    pointer.y = point.y;
+  });
+  canvas.addEventListener("pointerup", () => { pointer.active = false; });
+  canvas.addEventListener("pointercancel", () => { pointer.active = false; });
 
   function resizeCanvas() {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -201,9 +236,37 @@
     const dt = previousFrame ? Math.min((now - previousFrame) / 1000, 0.05) : 0;
     previousFrame = now;
     animationTime += dt;
-    if (gameState === STATE.PLAYING) runTime += dt;
+    if (gameState === STATE.PLAYING) {
+      runTime += dt;
+      updatePlayer(dt);
+    }
     draw();
     requestAnimationFrame(frame);
+  }
+
+  function updatePlayer(dt) {
+    let dx = Number(keys.has("ArrowRight") || keys.has("KeyD")) - Number(keys.has("ArrowLeft") || keys.has("KeyA"));
+    let dy = Number(keys.has("ArrowDown") || keys.has("KeyS")) - Number(keys.has("ArrowUp") || keys.has("KeyW"));
+    if (!dx && !dy && pointer.active) {
+      dx = pointer.x - player.x;
+      dy = pointer.y - player.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > 5) {
+        dx /= distance;
+        dy /= distance;
+      } else {
+        dx = 0;
+        dy = 0;
+      }
+    } else {
+      const distance = Math.hypot(dx, dy) || 1;
+      dx /= distance;
+      dy /= distance;
+    }
+    const speed = 220;
+    player.x = Math.max(34, Math.min(WIDTH - 34, player.x + dx * speed * dt));
+    player.y = Math.max(260, Math.min(390, player.y + dy * speed * dt));
+    if (dx) player.angle = dx < 0 ? Math.PI : 0;
   }
 
   window.addEventListener("resize", resizeCanvas);
