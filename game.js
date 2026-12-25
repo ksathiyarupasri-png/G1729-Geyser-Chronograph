@@ -73,27 +73,17 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    ctx.fillStyle = "#324640";
-    ctx.beginPath();
-    ctx.moveTo(0, 280);
-    ctx.lineTo(140, 215);
-    ctx.lineTo(267, 290);
-    ctx.lineTo(430, 200);
-    ctx.lineTo(570, 276);
-    ctx.lineTo(746, 205);
-    ctx.lineTo(960, 282);
-    ctx.lineTo(960, 440);
-    ctx.lineTo(0, 440);
-    ctx.fill();
+    drawBasins();
 
-    ctx.fillStyle = "#172421";
-    ctx.fillRect(0, 402, WIDTH, 198);
-    ctx.strokeStyle = "rgba(239, 189, 103, 0.3)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 402);
-    ctx.lineTo(WIDTH, 402);
-    ctx.stroke();
+    ctx.strokeStyle = "rgba(202, 220, 196, 0.045)";
+    ctx.lineWidth = 1;
+    for (let x = 70; x < WIDTH; x += 70) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 394);
+      ctx.stroke();
+    }
+
     ctx.fillStyle = "rgba(239, 189, 103, 0.4)";
     for (let i = 0; i < 12; i += 1) {
       const x = (i * 83 + animationTime * (8 + i % 4)) % WIDTH;
@@ -104,6 +94,56 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  }
+
+  function drawBasins() {
+    ctx.fillStyle = "#273a35";
+    ctx.beginPath();
+    ctx.moveTo(0, 292);
+    ctx.lineTo(122, 240);
+    ctx.lineTo(233, 287);
+    ctx.lineTo(384, 218);
+    ctx.lineTo(520, 286);
+    ctx.lineTo(696, 221);
+    ctx.lineTo(838, 278);
+    ctx.lineTo(960, 224);
+    ctx.lineTo(960, 435);
+    ctx.lineTo(0, 435);
+    ctx.fill();
+
+    ctx.fillStyle = "#30463e";
+    ctx.beginPath();
+    ctx.moveTo(0, 348);
+    ctx.bezierCurveTo(180, 307, 235, 354, 390, 329);
+    ctx.bezierCurveTo(568, 300, 698, 366, 825, 328);
+    ctx.lineTo(960, 315);
+    ctx.lineTo(960, 458);
+    ctx.lineTo(0, 458);
+    ctx.fill();
+
+    ctx.fillStyle = "#172421";
+    ctx.fillRect(0, 402, WIDTH, 198);
+    ctx.strokeStyle = "rgba(239, 189, 103, 0.22)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 402);
+    ctx.lineTo(WIDTH, 402);
+    ctx.stroke();
+
+    for (let i = 0; i < 5; i += 1) {
+      const x = 118 + i * 182;
+      const y = 396 + (i % 2) * 15;
+      const pulse = Math.sin(animationTime * 1.1 + i * 1.7) * 2;
+      ctx.fillStyle = "rgba(58, 143, 125, 0.18)";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 42 + pulse, 8 + pulse * 0.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(119, 214, 193, 0.24)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 27 + pulse, 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
   function frame(now) {
