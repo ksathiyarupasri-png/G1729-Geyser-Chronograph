@@ -7,6 +7,7 @@
   let gameState = STATE.MENU;
   let animationTime = 0;
   let runTime = 0;
+  let levelTime = 0;
   let previousFrame = 0;
   const player = { x: WIDTH / 2, y: 366, radius: 12, angle: 0 };
   const masterBeat = { period: 2.8, phase: 0, beat: 0 };
@@ -20,6 +21,8 @@
   let steam = 100;
   let steamPulse = 0;
   let score = 0;
+  let hull = 3;
+  let invulnerability = 0;
   let feedback = { text: "SELECT A RELAY TO BEGIN", color: "#b6c1b6", time: 0 };
   const keys = new Set();
   const pointer = { active: false, x: WIDTH / 2, y: 366 };
@@ -95,6 +98,7 @@
       selectedRelay = 0;
       pressureGate.phase = "dormant";
       pressureGate.timer = 4.5;
+      levelTime = 0;
       masterBeat.phase = 0;
       setFeedback("BASIN 01 CALIBRATED · DUAL-LANE ROUTE OPEN", "#77d6c1");
       if (status) status.textContent = "Level one complete. Split-lane challenge is online.";
@@ -107,7 +111,39 @@
     document.getElementById("final-time").textContent = formatTime(runTime);
     document.getElementById("btn-restart").textContent = "Play again";
     setState(STATE.WON);
-    if (status) status.textContent = "Level one complete. Both relays are synchronized.";
+    if (status) status.textContent = "Both levels complete. Both split lanes are synchronized.";
+  }
+
+  function loseGame(message) {
+    if (gameState !== STATE.PLAYING) return;
+    document.getElementById("gameover-title").textContent = "Chronograph lost.";
+    document.getElementById("result-eyebrow").textContent = "FIELD REPORT · RUN ENDED";
+    document.getElementById("result-message").textContent = message;
+    document.getElementById("final-score").textContent = String(score);
+    document.getElementById("final-time").textContent = formatTime(runTime);
+    document.getElementById("btn-restart").textContent = "Try again";
+    setState(STATE.LOST);
+    if (status) status.textContent = message;
+  }
+
+  function circleIntersectsRect(cx, cy, radius, rx, ry, rw, rh) {
+    const closestX = Math.max(rx, Math.min(cx, rx + rw));
+    const closestY = Math.max(ry, Math.min(cy, ry + rh));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy <= radius * radius;
+  }
+
+  function checkCollisions() {
+    if (pressureGate.phase !== "erupting" || invulnerability > 0) return;
+    const gateX = WIDTH / 2 - 12;
+    if (!circleIntersectsRect(player.x, player.y, player.radius, gateX, 144, 24, 246)) return;
+    hull -= 1;
+    invulnerability = 1.4;
+    player.x += player.x < WIDTH / 2 ? -64 : 64;
+    player.x = Math.max(34, Math.min(WIDTH - 34, player.x));
+    setFeedback(`STEAM BURN · HULL ${hull} / 3`, "#e78366");
+    if (hull <= 0) loseGame("Three eruption burns overwhelmed the skiff. Evade the pressure wall.");
   }
 
   function formatTime(seconds) {
@@ -125,7 +161,7 @@
     ctx.fillStyle = active ? "#e78366" : "#efbd67";
     ctx.shadowColor = ctx.fillStyle;
     ctx.shadowBlur = active ? 18 : 6;
-    ctx.fillRect(x - 12, 144, 24, 84);
+    ctx.fillRect(x - 12, 144, 24, 246);
     ctx.shadowBlur = 0;
     ctx.strokeStyle = "#f0eadc";
     ctx.lineWidth = 2;
@@ -152,8 +188,11 @@
   function startGame() {
     currentLevel = 1;
     runTime = 0;
+    levelTime = 0;
     score = 0;
     steam = 100;
+    hull = 3;
+    invulnerability = 1.2;
     selectedRelay = 0;
     masterBeat.phase = 0;
     masterBeat.beat = 0;
@@ -575,8 +614,10 @@
     animationTime += dt;
     if (gameState === STATE.PLAYING) {
       runTime += dt;
+      levelTime += dt;
       steam = Math.min(100, steam + dt * 12);
       steamPulse = Math.max(0, steamPulse - dt);
+      invulnerability = Math.max(0, invulnerability - dt);
       feedback.time = Math.max(0, feedback.time - dt);
       const previousBeat = masterBeat.beat;
       masterBeat.phase = (masterBeat.phase + dt / masterBeat.period) % 1;
@@ -607,6 +648,10 @@
         pressureGate.timer = nextPhase[1];
       }
       updatePlayer(dt);
+      checkCollisions();
+      if (levelTime >= (currentLevel === 1 ? 80 : 100)) {
+        loseGame("The basin pressure peaked before every relay could be synchronized.");
+      }
     }
     draw();
     requestAnimationFrame(frame);
