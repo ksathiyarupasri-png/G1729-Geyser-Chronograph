@@ -630,6 +630,7 @@
   function drawThermalCycle() {
     const x = WIDTH - 98;
     const y = 76;
+    const thermalColor = currentLevel === 1 || ambient <= 0.52 ? "#77d6c1" : "#e78366";
     ctx.fillStyle = "rgba(12, 21, 20, 0.54)";
     ctx.beginPath();
     ctx.roundRect(x - 44, y - 14, 88, 59, 8);
@@ -637,13 +638,13 @@
     ctx.font = "700 8px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(240, 234, 220, 0.65)";
-    ctx.fillText("AMBIENT", x, y);
-    ctx.fillStyle = ambient > 0.52 ? "#e78366" : "#77d6c1";
+    ctx.fillText(currentLevel === 1 ? "BASIN TEMP" : "AMBIENT", x, y);
+    ctx.fillStyle = thermalColor;
     ctx.font = "700 10px Segoe UI, sans-serif";
-    ctx.fillText(ambient > 0.52 ? "EXPANDING" : "CONTRACTING", x, y + 15);
+    ctx.fillText(currentLevel === 1 ? "STEADY" : ambient > 0.52 ? "EXPANDING" : "CONTRACTING", x, y + 15);
     ctx.fillStyle = "rgba(202, 220, 196, 0.16)";
     ctx.fillRect(x - 30, y + 25, 60, 4);
-    ctx.fillStyle = ambient > 0.52 ? "#e78366" : "#77d6c1";
+    ctx.fillStyle = thermalColor;
     ctx.fillRect(x - 30, y + 25, 60 * ambient, 4);
     ctx.textAlign = "left";
   }
