@@ -14,6 +14,8 @@
   let relays = createRelays();
   let steam = 100;
   let steamPulse = 0;
+  let score = 0;
+  let feedback = { text: "SELECT A RELAY TO BEGIN", color: "#b6c1b6", time: 0 };
   const keys = new Set();
   const pointer = { active: false, x: WIDTH / 2, y: 366 };
   const canvas = document.getElementById("game-canvas");
@@ -71,6 +73,8 @@
   window.addEventListener("keydown", (event) => {
     if ((event.code === "KeyP" || event.code === "Escape") && (gameState === STATE.PLAYING || gameState === STATE.PAUSED)) {
       togglePause();
+    } else if ((event.code === "ArrowLeft" || event.code === "ArrowRight") && gameState === STATE.PLAYING) {
+      selectedRelay = (selectedRelay + (event.code === "ArrowRight" ? 1 : relays.length - 1)) % relays.length;
     } else if (event.code === "Enter" && (gameState === STATE.MENU || gameState === STATE.WON || gameState === STATE.LOST)) {
       startGame();
     }
@@ -89,6 +93,11 @@
     pointer.active = true;
     pointer.x = point.x;
     pointer.y = point.y;
+    const dialIndex = relays.findIndex((relay) => Math.hypot(point.x - relay.x, point.y - relay.y) < 48);
+    if (dialIndex !== -1) {
+      selectedRelay = dialIndex;
+      pointer.active = false;
+    }
     canvas.setPointerCapture(event.pointerId);
     releaseSteam();
   });
@@ -207,6 +216,26 @@
     if (gameState !== STATE.PLAYING || steam < 20) return;
     steam -= 20;
     steamPulse = 0.32;
+    const relay = relays[selectedRelay];
+    if (relay.hits >= relay.goal) {
+      setFeedback("RELAY ALREADY LOCKED", "#77d6c1");
+      return;
+    }
+    const difference = Math.abs(relay.phase - masterBeat.phase);
+    const phaseError = Math.min(difference, 1 - difference);
+    if (phaseError <= 0.075) {
+      relay.hits += 1;
+      score += Math.round(100 + (0.075 - phaseError) * 1200);
+      steam = Math.min(100, steam + 9);
+      setFeedback(relay.hits === relay.goal ? "RELAY LOCKED · SELECT NEXT" : "HANDS IN PHASE · GOOD HIT", "#77d6c1");
+    } else {
+      setFeedback(phaseError < 0.19 ? "CLOSE · CATCH THE NEXT BEAT" : "OUT OF PHASE · WATCH THE HANDS", "#e78366");
+    }
+  }
+
+  function setFeedback(text, color) {
+    feedback = { text, color, time: 1.1 };
+    if (status) status.textContent = text.toLowerCase();
   }
 
   function drawBasins() {
@@ -295,6 +324,9 @@
     ctx.font = "700 9px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("MASTER BEAT", x, y + 56);
+    ctx.fillStyle = feedback.color;
+    ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.fillText(feedback.text, WIDTH / 2, 184);
   }
 
   function createRelays() {
@@ -366,6 +398,7 @@
       runTime += dt;
       steam = Math.min(100, steam + dt * 12);
       steamPulse = Math.max(0, steamPulse - dt);
+      feedback.time = Math.max(0, feedback.time - dt);
       const previousBeat = masterBeat.beat;
       masterBeat.phase = (masterBeat.phase + dt / masterBeat.period) % 1;
       masterBeat.beat = Math.floor(runTime / masterBeat.period);
