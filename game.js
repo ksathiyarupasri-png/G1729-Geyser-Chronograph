@@ -3,6 +3,7 @@
 
   const WIDTH = 960;
   const HEIGHT = 600;
+  const STORAGE_KEY = "g1729_chronograph_best";
   const STATE = Object.freeze({ MENU: "menu", PLAYING: "playing", PAUSED: "paused", WON: "won", LOST: "lost" });
   let gameState = STATE.MENU;
   let animationTime = 0;
@@ -21,6 +22,7 @@
   let steam = 100;
   let steamPulse = 0;
   let score = 0;
+  let bestScore = loadBestScore();
   let hull = 3;
   let invulnerability = 0;
   let feedback = { text: "SELECT A RELAY TO BEGIN", color: "#b6c1b6", time: 0 };
@@ -32,6 +34,13 @@
   const pauseOverlay = document.getElementById("overlay-pause");
   const resultOverlay = document.getElementById("overlay-gameover");
   const pauseButton = document.getElementById("btn-pause");
+  const hudLevel = document.getElementById("hud-level");
+  const hudScore = document.getElementById("hud-score");
+  const hudBest = document.getElementById("hud-best");
+  const hudSteam = document.getElementById("hud-steam");
+  const hudSteamMeter = document.getElementById("hud-steam-meter");
+  const hudHull = document.getElementById("hud-hull");
+  const hudTime = document.getElementById("hud-time");
   const ctx = canvas && canvas.getContext("2d");
 
   if (!canvas || !ctx) {
@@ -57,6 +66,7 @@
     partner.hits += 1;
     relay.hits += 1;
     score += 240;
+    updateBestScore();
     steam = Math.min(100, steam + 14);
     setFeedback(`${relay.lane} DUAL LOCK · BOTH HANDS SYNCHRONIZED`, "#77d6c1");
     const nextRelay = relays.findIndex((candidate) => candidate.hits < candidate.goal);
@@ -101,6 +111,7 @@
       levelTime = 0;
       masterBeat.phase = 0;
       setFeedback("BASIN 01 CALIBRATED · DUAL-LANE ROUTE OPEN", "#77d6c1");
+      updateHud();
       if (status) status.textContent = "Level one complete. Split-lane challenge is online.";
       return;
     }
@@ -108,6 +119,7 @@
     document.getElementById("result-eyebrow").textContent = "LEVEL 02 · CALIBRATED";
     document.getElementById("result-message").textContent = "Both split lanes are synchronized. The geothermal route is stable.";
     document.getElementById("final-score").textContent = String(score);
+    document.getElementById("final-best").textContent = String(bestScore);
     document.getElementById("final-time").textContent = formatTime(runTime);
     document.getElementById("btn-restart").textContent = "Play again";
     setState(STATE.WON);
@@ -120,6 +132,7 @@
     document.getElementById("result-eyebrow").textContent = "FIELD REPORT · RUN ENDED";
     document.getElementById("result-message").textContent = message;
     document.getElementById("final-score").textContent = String(score);
+    document.getElementById("final-best").textContent = String(bestScore);
     document.getElementById("final-time").textContent = formatTime(runTime);
     document.getElementById("btn-restart").textContent = "Try again";
     setState(STATE.LOST);
@@ -149,6 +162,35 @@
   function formatTime(seconds) {
     const total = Math.floor(seconds);
     return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+  }
+
+  function loadBestScore() {
+    try {
+      const saved = Number.parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
+      return Number.isFinite(saved) && saved > 0 ? saved : 0;
+    } catch (error) {
+      return 0;
+    }
+  }
+
+  function updateBestScore() {
+    if (score <= bestScore) return;
+    bestScore = score;
+    try {
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    } catch (error) {
+      if (status) status.textContent = "Best score will not persist in this browser.";
+    }
+  }
+
+  function updateHud() {
+    hudLevel.textContent = `${String(currentLevel).padStart(2, "0")} / 02`;
+    hudScore.textContent = String(score).padStart(4, "0");
+    hudBest.textContent = String(bestScore).padStart(4, "0");
+    hudSteam.textContent = `${Math.round(steam)}%`;
+    hudSteamMeter.style.width = `${steam}%`;
+    hudHull.textContent = `${hull} / 3`;
+    hudTime.textContent = formatTime(runTime);
   }
 
   function drawPressureGate() {
@@ -202,6 +244,7 @@
     pendingPairs = {};
     tutorialStep = 0;
     setState(STATE.PLAYING);
+    updateHud();
     if (status) status.textContent = "Calibration started.";
   }
 
@@ -396,6 +439,7 @@
       }
       relay.hits += 1;
       score += Math.round(100 + (0.075 - phaseError) * 1200);
+      updateBestScore();
       steam = Math.min(100, steam + 9);
       if (tutorialStep < 2) tutorialStep = relay.hits === relay.goal ? 2 : 1;
       if (relay.hits === relay.goal) {
@@ -652,6 +696,7 @@
       if (levelTime >= (currentLevel === 1 ? 80 : 100)) {
         loseGame("The basin pressure peaked before every relay could be synchronized.");
       }
+      updateHud();
     }
     draw();
     requestAnimationFrame(frame);
@@ -684,6 +729,7 @@
 
   window.addEventListener("resize", resizeCanvas);
   setState(STATE.MENU);
+  updateHud();
   resizeCanvas();
   requestAnimationFrame(frame);
   if (status) status.textContent = "Chronograph canvas calibrated.";

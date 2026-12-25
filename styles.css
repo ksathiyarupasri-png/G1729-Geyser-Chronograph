@@ -55,6 +55,10 @@ button:disabled { opacity: .46; cursor: not-allowed; }
 .stat { min-width: 46px; display: grid; gap: 3px; }
 .stat-label { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
 .stat-value { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.steam-stat { min-width: 56px; }
+.steam-stat .stat-value { color: var(--teal); }
+.steam-track { display: block; width: 52px; height: 3px; overflow: hidden; border-radius: 2px; background: rgba(202, 220, 196, .16); }
+.steam-track span { display: block; width: 100%; height: 100%; background: var(--teal); transition: width .18s ease; }
 .hud-actions { display: flex; gap: 7px; }
 .icon-btn, .secondary-btn {
   border: 1px solid var(--line);
