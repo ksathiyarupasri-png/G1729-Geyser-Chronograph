@@ -10,6 +10,7 @@
   let previousFrame = 0;
   const player = { x: WIDTH / 2, y: 366, radius: 12, angle: 0 };
   const masterBeat = { period: 2.8, phase: 0, beat: 0 };
+  let ambient = 0.5;
   let selectedRelay = 0;
   let relays = createRelays();
   let steam = 100;
@@ -127,6 +128,7 @@
 
     drawBasins();
     drawMasterBeat();
+    drawThermalCycle();
     drawRelays();
 
     ctx.strokeStyle = "rgba(202, 220, 196, 0.045)";
@@ -329,6 +331,27 @@
     ctx.fillText(feedback.text, WIDTH / 2, 184);
   }
 
+  function drawThermalCycle() {
+    const x = WIDTH - 98;
+    const y = 76;
+    ctx.fillStyle = "rgba(12, 21, 20, 0.54)";
+    ctx.beginPath();
+    ctx.roundRect(x - 44, y - 14, 88, 59, 8);
+    ctx.fill();
+    ctx.font = "700 8px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(240, 234, 220, 0.65)";
+    ctx.fillText("AMBIENT", x, y);
+    ctx.fillStyle = ambient > 0.52 ? "#e78366" : "#77d6c1";
+    ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.fillText(ambient > 0.52 ? "EXPANDING" : "CONTRACTING", x, y + 15);
+    ctx.fillStyle = "rgba(202, 220, 196, 0.16)";
+    ctx.fillRect(x - 30, y + 25, 60, 4);
+    ctx.fillStyle = ambient > 0.52 ? "#e78366" : "#77d6c1";
+    ctx.fillRect(x - 30, y + 25, 60 * ambient, 4);
+    ctx.textAlign = "left";
+  }
+
   function createRelays() {
     return [
       { x: 255, y: 264, phase: 0.18, rate: 1.16, hits: 0, goal: 3, label: "NORTH RELAY", lane: "A" },
@@ -404,8 +427,10 @@
       masterBeat.beat = Math.floor(runTime / masterBeat.period);
       if (masterBeat.beat !== previousBeat) masterBeat.flash = 0.18;
       masterBeat.flash = Math.max(0, (masterBeat.flash || 0) - dt);
+      ambient = 0.5 + Math.sin(runTime * Math.PI / 12 - Math.PI / 2) * 0.5;
       relays.forEach((relay) => {
-        relay.phase = (relay.phase + dt * relay.rate / masterBeat.period) % 1;
+        const expansionSpeed = 0.78 + ambient * 0.44;
+        relay.phase = (relay.phase + dt * relay.rate * expansionSpeed / masterBeat.period) % 1;
       });
       updatePlayer(dt);
     }
