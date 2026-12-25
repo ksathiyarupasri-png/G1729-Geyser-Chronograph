@@ -12,6 +12,7 @@
   const masterBeat = { period: 2.8, phase: 0, beat: 0 };
   let ambient = 0.5;
   const pressureGate = { phase: "dormant", timer: 4.5 };
+  let currentLevel = 1;
   let selectedRelay = 0;
   let relays = createRelays();
   let steam = 100;
@@ -31,6 +32,22 @@
   if (!canvas || !ctx) {
     if (status) status.textContent = "Canvas is unavailable. Try a modern browser.";
     return;
+  }
+
+  function finishLevel() {
+    document.getElementById("gameover-title").textContent = "Basin in phase.";
+    document.getElementById("result-eyebrow").textContent = "LEVEL 01 · CALIBRATED";
+    document.getElementById("result-message").textContent = "Both starter relays are synchronized. The geothermal route is stable.";
+    document.getElementById("final-score").textContent = String(score);
+    document.getElementById("final-time").textContent = formatTime(runTime);
+    document.getElementById("btn-restart").textContent = "Play again";
+    setState(STATE.WON);
+    if (status) status.textContent = "Level one complete. Both relays are synchronized.";
+  }
+
+  function formatTime(seconds) {
+    const total = Math.floor(seconds);
+    return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
   }
 
   function drawPressureGate() {
@@ -68,7 +85,16 @@
   }
 
   function startGame() {
+    currentLevel = 1;
     runTime = 0;
+    score = 0;
+    steam = 100;
+    selectedRelay = 0;
+    masterBeat.phase = 0;
+    masterBeat.beat = 0;
+    pressureGate.phase = "dormant";
+    pressureGate.timer = 16.5;
+    relays = createRelays();
     setState(STATE.PLAYING);
     if (status) status.textContent = "Calibration started.";
   }
@@ -260,7 +286,17 @@
       relay.hits += 1;
       score += Math.round(100 + (0.075 - phaseError) * 1200);
       steam = Math.min(100, steam + 9);
-      setFeedback(relay.hits === relay.goal ? "RELAY LOCKED · SELECT NEXT" : "HANDS IN PHASE · GOOD HIT", "#77d6c1");
+      if (relay.hits === relay.goal) {
+        setFeedback("RELAY LOCKED · SELECT NEXT", "#77d6c1");
+        const nextRelay = relays.findIndex((candidate) => candidate.hits < candidate.goal);
+        if (nextRelay === -1) {
+          finishLevel();
+        } else {
+          selectedRelay = nextRelay;
+        }
+      } else {
+        setFeedback("HANDS IN PHASE · GOOD HIT", "#77d6c1");
+      }
     } else {
       setFeedback(phaseError < 0.19 ? "CLOSE · CATCH THE NEXT BEAT" : "OUT OF PHASE · WATCH THE HANDS", "#e78366");
     }
@@ -385,8 +421,8 @@
 
   function createRelays() {
     return [
-      { x: 255, y: 264, phase: 0.18, rate: 1.16, hits: 0, goal: 3, label: "NORTH RELAY", lane: "A" },
-      { x: 705, y: 264, phase: 0.63, rate: 0.84, hits: 0, goal: 3, label: "SOUTH RELAY", lane: "B" },
+      { x: 255, y: 264, phase: 0.18, rate: 1.16, hits: 0, goal: 2, label: "NORTH RELAY", lane: "A" },
+      { x: 705, y: 264, phase: 0.63, rate: 0.84, hits: 0, goal: 2, label: "SOUTH RELAY", lane: "B" },
     ];
   }
 
@@ -458,14 +494,19 @@
       masterBeat.beat = Math.floor(runTime / masterBeat.period);
       if (masterBeat.beat !== previousBeat) masterBeat.flash = 0.18;
       masterBeat.flash = Math.max(0, (masterBeat.flash || 0) - dt);
-      ambient = 0.5 + Math.sin(runTime * Math.PI / 12 - Math.PI / 2) * 0.5;
+      ambient = currentLevel === 1 ? 0.5 : 0.5 + Math.sin(runTime * Math.PI / 12 - Math.PI / 2) * 0.5;
       relays.forEach((relay) => {
         const expansionSpeed = 0.78 + ambient * 0.44;
         relay.phase = (relay.phase + dt * relay.rate * expansionSpeed / masterBeat.period) % 1;
       });
       pressureGate.timer -= dt;
       if (pressureGate.timer <= 0) {
-        const nextPhase = { dormant: ["telegraph", 1.25], telegraph: ["erupting", 1.8], erupting: ["cooling", 0.7], cooling: ["dormant", 4.2] }[pressureGate.phase];
+        const nextPhase = {
+          dormant: ["telegraph", currentLevel === 1 ? 1.8 : 1.25],
+          telegraph: ["erupting", currentLevel === 1 ? 1.2 : 1.8],
+          erupting: ["cooling", 0.7],
+          cooling: ["dormant", currentLevel === 1 ? 14 : 4.2],
+        }[pressureGate.phase];
         pressureGate.phase = nextPhase[0];
         pressureGate.timer = nextPhase[1];
       }
