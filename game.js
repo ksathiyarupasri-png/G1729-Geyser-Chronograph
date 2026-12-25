@@ -62,9 +62,20 @@
 
   function finishLevel() {
     tutorialStep = 3;
+    if (currentLevel === 1) {
+      currentLevel = 2;
+      relays = createRelays();
+      selectedRelay = 0;
+      pressureGate.phase = "dormant";
+      pressureGate.timer = 4.5;
+      masterBeat.phase = 0;
+      setFeedback("BASIN 01 CALIBRATED · DUAL-LANE ROUTE OPEN", "#77d6c1");
+      if (status) status.textContent = "Level one complete. Split-lane challenge is online.";
+      return;
+    }
     document.getElementById("gameover-title").textContent = "Basin in phase.";
-    document.getElementById("result-eyebrow").textContent = "LEVEL 01 · CALIBRATED";
-    document.getElementById("result-message").textContent = "Both starter relays are synchronized. The geothermal route is stable.";
+    document.getElementById("result-eyebrow").textContent = "LEVEL 02 · CALIBRATED";
+    document.getElementById("result-message").textContent = "Both split lanes are synchronized. The geothermal route is stable.";
     document.getElementById("final-score").textContent = String(score);
     document.getElementById("final-time").textContent = formatTime(runTime);
     document.getElementById("btn-restart").textContent = "Play again";
@@ -450,6 +461,14 @@
   }
 
   function createRelays() {
+    if (currentLevel === 2) {
+      return [
+        { x: 250, y: 210, phase: 0.28, rate: 1.24, hits: 0, goal: 3, label: "NORTH · WEST", lane: "WEST" },
+        { x: 250, y: 325, phase: 0.73, rate: 0.88, hits: 0, goal: 3, label: "SOUTH · WEST", lane: "WEST" },
+        { x: 710, y: 210, phase: 0.57, rate: 0.91, hits: 0, goal: 3, label: "NORTH · EAST", lane: "EAST" },
+        { x: 710, y: 325, phase: 0.08, rate: 1.19, hits: 0, goal: 3, label: "SOUTH · EAST", lane: "EAST" },
+      ];
+    }
     return [
       { x: 255, y: 264, phase: 0.18, rate: 1.16, hits: 0, goal: 2, label: "NORTH RELAY", lane: "A" },
       { x: 705, y: 264, phase: 0.63, rate: 0.84, hits: 0, goal: 2, label: "SOUTH RELAY", lane: "B" },
