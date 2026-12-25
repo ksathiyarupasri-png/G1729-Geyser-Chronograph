@@ -14,6 +14,7 @@
   const pressureGate = { phase: "dormant", timer: 4.5 };
   let currentLevel = 1;
   let selectedRelay = 0;
+  let tutorialStep = 0;
   let relays = createRelays();
   let steam = 100;
   let steamPulse = 0;
@@ -34,7 +35,33 @@
     return;
   }
 
+  function drawTutorial() {
+    if (gameState !== STATE.PLAYING || currentLevel !== 1 || tutorialStep >= 3) return;
+    const notes = [
+      ["FIELD NOTE 01 · FIND THE BEAT", "Watch the master and relay hands. Vent as their needles meet."],
+      ["GOOD TIMING · KEEP THE RHYTHM", "The needle can circle more than once. Follow its motion and pulse again."],
+      ["FIELD NOTE 02 · NEXT RELAY", "North is locked. Your rig selected South automatically—match its hand next."],
+    ];
+    const note = notes[tutorialStep];
+    ctx.fillStyle = "rgba(14, 23, 22, 0.88)";
+    ctx.strokeStyle = "rgba(202, 220, 196, 0.17)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(185, 438, 590, 45, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#77d6c1";
+    ctx.font = "700 8px Segoe UI, sans-serif";
+    ctx.fillText(note[0], WIDTH / 2, 455);
+    ctx.fillStyle = "rgba(240, 234, 220, 0.84)";
+    ctx.font = "11px Segoe UI, sans-serif";
+    ctx.fillText(note[1], WIDTH / 2, 472);
+    ctx.textAlign = "left";
+  }
+
   function finishLevel() {
+    tutorialStep = 3;
     document.getElementById("gameover-title").textContent = "Basin in phase.";
     document.getElementById("result-eyebrow").textContent = "LEVEL 01 · CALIBRATED";
     document.getElementById("result-message").textContent = "Both starter relays are synchronized. The geothermal route is stable.";
@@ -95,6 +122,7 @@
     pressureGate.phase = "dormant";
     pressureGate.timer = 16.5;
     relays = createRelays();
+    tutorialStep = 0;
     setState(STATE.PLAYING);
     if (status) status.textContent = "Calibration started.";
   }
@@ -183,6 +211,7 @@
     drawThermalCycle();
     drawRelays();
     drawPressureGate();
+    drawTutorial();
 
     ctx.strokeStyle = "rgba(202, 220, 196, 0.045)";
     ctx.lineWidth = 1;
@@ -286,6 +315,7 @@
       relay.hits += 1;
       score += Math.round(100 + (0.075 - phaseError) * 1200);
       steam = Math.min(100, steam + 9);
+      if (tutorialStep < 2) tutorialStep = relay.hits === relay.goal ? 2 : 1;
       if (relay.hits === relay.goal) {
         setFeedback("RELAY LOCKED · SELECT NEXT", "#77d6c1");
         const nextRelay = relays.findIndex((candidate) => candidate.hits < candidate.goal);
