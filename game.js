@@ -8,6 +8,7 @@
   let animationTime = 0;
   let runTime = 0;
   let previousFrame = 0;
+  const player = { x: WIDTH / 2, y: 366, radius: 12, angle: 0 };
   const canvas = document.getElementById("game-canvas");
   const status = document.getElementById("startup-status");
   const menuOverlay = document.getElementById("overlay-menu");
@@ -94,6 +95,56 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+    drawPlayerRig();
+  }
+
+  function drawPlayerRig() {
+    ctx.save();
+    ctx.translate(player.x, player.y + Math.sin(animationTime * 2.4) * 2);
+    ctx.rotate(player.angle);
+    ctx.fillStyle = "#182321";
+    ctx.strokeStyle = "#efbd67";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(5, -11);
+    ctx.lineTo(-11, -8);
+    ctx.lineTo(-15, 0);
+    ctx.lineTo(-11, 8);
+    ctx.lineTo(5, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#77d6c1";
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 5, 6, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f0eadc";
+    ctx.beginPath();
+    ctx.arc(0, 3, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = "#263a34";
+    ctx.strokeStyle = "rgba(239, 189, 103, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(WIDTH / 2 - 49, 510, 98, 68, 13);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#16211f";
+    ctx.beginPath();
+    ctx.arc(WIDTH / 2, 535, 23, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(119, 214, 193, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(WIDTH / 2, 535, 19, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#efbd67";
+    ctx.fillRect(WIDTH / 2 - 2, 520, 4, 17);
+    ctx.fillStyle = "rgba(239, 189, 103, 0.5)";
+    ctx.fillRect(WIDTH / 2 - 34, 565, 68, 2);
   }
 
   function drawBasins() {
