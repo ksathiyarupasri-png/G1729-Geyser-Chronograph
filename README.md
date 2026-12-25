@@ -2,6 +2,8 @@
 
 A single-screen, browser-native arcade game about synchronizing chronograph relays across geothermal basins.
 
+Players operate vent-steam chronograph rigs across geothermal geyser basins, synchronizing staggered relays to a master beat as ambient temperatures shift and eruption pressure blocks routes.
+
 ## Run
 
 Open `index.html` in a modern browser, or serve this directory with any static HTTP server. No build step, dependencies, or external assets are required.
