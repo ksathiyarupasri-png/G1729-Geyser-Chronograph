@@ -41,11 +41,51 @@
   const hudSteamMeter = document.getElementById("hud-steam-meter");
   const hudHull = document.getElementById("hud-hull");
   const hudTime = document.getElementById("hud-time");
+  const muteButton = document.getElementById("btn-mute");
   const ctx = canvas && canvas.getContext("2d");
 
   if (!canvas || !ctx) {
     if (status) status.textContent = "Canvas is unavailable. Try a modern browser.";
     return;
+  }
+
+  const audio = {
+    context: null,
+    muted: false,
+    ensure() {
+      if (this.muted) return null;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return null;
+      if (!this.context) this.context = new AudioContext();
+      if (this.context.state === "suspended") {
+        this.context.resume().catch(() => {
+          if (status) status.textContent = "Audio is unavailable; use the sound toggle to retry.";
+        });
+      }
+      return this.context;
+    },
+    tone(frequency, duration, type = "sine") {
+      const context = this.ensure();
+      if (!context) return;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const now = context.currentTime;
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, now);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+    },
+  };
+
+  function toggleMute() {
+    audio.muted = !audio.muted;
+    muteButton.textContent = audio.muted ? "Sound: Off" : "Sound: On";
+    muteButton.setAttribute("aria-pressed", String(audio.muted));
+    if (!audio.muted) audio.ensure();
   }
 
   function registerDualHit(relay) {
@@ -67,6 +107,7 @@
     relay.hits += 1;
     score += 240;
     updateBestScore();
+    audio.tone(660, 0.16, "triangle");
     steam = Math.min(100, steam + 14);
     setFeedback(`${relay.lane} DUAL LOCK · BOTH HANDS SYNCHRONIZED`, "#77d6c1");
     const nextRelay = relays.findIndex((candidate) => candidate.hits < candidate.goal);
@@ -111,6 +152,7 @@
       levelTime = 0;
       masterBeat.phase = 0;
       setFeedback("BASIN 01 CALIBRATED · DUAL-LANE ROUTE OPEN", "#77d6c1");
+      audio.tone(520, 0.24, "triangle");
       updateHud();
       if (status) status.textContent = "Level one complete. Split-lane challenge is online.";
       return;
@@ -123,6 +165,7 @@
     document.getElementById("final-time").textContent = formatTime(runTime);
     document.getElementById("btn-restart").textContent = "Play again";
     setState(STATE.WON);
+    audio.tone(790, 0.42, "triangle");
     if (status) status.textContent = "Both levels complete. Both split lanes are synchronized.";
   }
 
@@ -136,6 +179,7 @@
     document.getElementById("final-time").textContent = formatTime(runTime);
     document.getElementById("btn-restart").textContent = "Try again";
     setState(STATE.LOST);
+    audio.tone(120, 0.45, "sawtooth");
     if (status) status.textContent = message;
   }
 
@@ -228,6 +272,7 @@
   }
 
   function startGame() {
+    audio.ensure();
     currentLevel = 1;
     runTime = 0;
     levelTime = 0;
@@ -243,13 +288,22 @@
     relays = createRelays();
     pendingPairs = {};
     tutorialStep = 0;
+    steamPulse = 0;
+    player.x = WIDTH / 2;
+    player.y = 366;
+    player.angle = 0;
+    pointer.active = false;
+    keys.clear();
     setState(STATE.PLAYING);
+    audio.tone(420, 0.14);
     updateHud();
     if (status) status.textContent = "Calibration started.";
   }
 
   function togglePause() {
     if (gameState === STATE.PLAYING) {
+      keys.clear();
+      pointer.active = false;
       setState(STATE.PAUSED);
     } else if (gameState === STATE.PAUSED) {
       previousFrame = performance.now();
@@ -262,6 +316,7 @@
   document.getElementById("btn-restart-pause").addEventListener("click", startGame);
   document.getElementById("btn-resume").addEventListener("click", togglePause);
   pauseButton.addEventListener("click", togglePause);
+  muteButton.addEventListener("click", toggleMute);
   window.addEventListener("keydown", (event) => {
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.preventDefault();
     keys.add(event.code);
@@ -273,11 +328,13 @@
     pointer.active = false;
   });
   window.addEventListener("keydown", (event) => {
-    if ((event.code === "KeyP" || event.code === "Escape") && (gameState === STATE.PLAYING || gameState === STATE.PAUSED)) {
+    if (event.code === "KeyM" && !event.repeat) {
+      toggleMute();
+    } else if ((event.code === "KeyP" || event.code === "Escape") && (gameState === STATE.PLAYING || gameState === STATE.PAUSED)) {
       togglePause();
-    } else if ((event.code === "ArrowLeft" || event.code === "ArrowRight") && gameState === STATE.PLAYING) {
+    } else if (!event.repeat && (event.code === "ArrowLeft" || event.code === "ArrowRight") && gameState === STATE.PLAYING) {
       selectedRelay = (selectedRelay + (event.code === "ArrowRight" ? 1 : relays.length - 1)) % relays.length;
-    } else if (event.code === "Enter" && (gameState === STATE.MENU || gameState === STATE.WON || gameState === STATE.LOST)) {
+    } else if ((event.code === "Enter" || event.code === "Space") && (gameState === STATE.MENU || gameState === STATE.WON || gameState === STATE.LOST)) {
       startGame();
     }
   });
@@ -358,6 +415,7 @@
 
   function drawPlayerRig() {
     ctx.save();
+    ctx.globalAlpha = invulnerability > 0 && Math.floor(invulnerability * 12) % 2 === 0 ? 0.2 : 1;
     ctx.translate(player.x, player.y + Math.sin(animationTime * 2.4) * 2);
     ctx.rotate(player.angle);
     ctx.fillStyle = "#182321";
@@ -418,13 +476,18 @@
   }
 
   function releaseSteam() {
-    if (gameState !== STATE.PLAYING || steam < 20) return;
+    if (gameState !== STATE.PLAYING) return;
+    if (steam < 20) {
+      setFeedback("STEAM LOW · LET THE VENT RECHARGE", "#e78366");
+      return;
+    }
     if (pressureGate.phase === "erupting") {
       setFeedback("PRESSURE WALL · WAIT FOR THE VENT", "#e78366");
       return;
     }
     steam -= 20;
     steamPulse = 0.32;
+    audio.tone(220, 0.12, "sawtooth");
     const relay = relays[selectedRelay];
     if (relay.hits >= relay.goal) {
       setFeedback("RELAY ALREADY LOCKED", "#77d6c1");
@@ -460,6 +523,7 @@
 
   function setFeedback(text, color) {
     feedback = { text, color, time: 1.1 };
+    if (color === "#e78366") audio.tone(150, 0.19, "square");
     if (status) status.textContent = text.toLowerCase();
   }
 
@@ -535,6 +599,13 @@
       ctx.stroke();
     }
     const angle = masterBeat.phase * Math.PI * 2 - Math.PI / 2;
+    if (masterBeat.flash > 0) {
+      ctx.strokeStyle = `rgba(239, 189, 103, ${masterBeat.flash * 1.8})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 39 + (0.18 - masterBeat.flash) * 12, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.strokeStyle = "#efbd67";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -551,7 +622,9 @@
     ctx.fillText("MASTER BEAT", x, y + 56);
     ctx.fillStyle = feedback.color;
     ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.globalAlpha = feedback.time > 0 ? Math.min(1, feedback.time * 2) : 0.62;
     ctx.fillText(feedback.text, WIDTH / 2, 184);
+    ctx.globalAlpha = 1;
   }
 
   function drawThermalCycle() {
@@ -631,6 +704,12 @@
         ctx.stroke();
       }
       const angle = relay.phase * Math.PI * 2 - Math.PI / 2;
+      const masterAngle = masterBeat.phase * Math.PI * 2 - Math.PI / 2;
+      ctx.strokeStyle = "rgba(119, 214, 193, 0.58)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(relay.x, relay.y, 36, masterAngle - Math.PI * 0.15, masterAngle + Math.PI * 0.15);
+      ctx.stroke();
       ctx.strokeStyle = relay.hits >= relay.goal ? "#77d6c1" : "#f0eadc";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -667,6 +746,7 @@
       masterBeat.phase = (masterBeat.phase + dt / masterBeat.period) % 1;
       masterBeat.beat = Math.floor(runTime / masterBeat.period);
       if (masterBeat.beat !== previousBeat) masterBeat.flash = 0.18;
+      if (masterBeat.beat !== previousBeat) audio.tone(340, 0.07);
       masterBeat.flash = Math.max(0, (masterBeat.flash || 0) - dt);
       ambient = currentLevel === 1 ? 0.5 : 0.5 + Math.sin(runTime * Math.PI / 12 - Math.PI / 2) * 0.5;
       relays.forEach((relay) => {
@@ -674,7 +754,7 @@
         relay.phase = (relay.phase + dt * relay.rate * expansionSpeed / masterBeat.period) % 1;
       });
       Object.entries(pendingPairs).forEach(([lane, pending]) => {
-        if (runTime - pending.at > masterBeat.period * 1.75) {
+        if (runTime - pending.at > masterBeat.period * 2.75) {
           relays[pending.index].pending = false;
           delete pendingPairs[lane];
           setFeedback(`${lane} PAIR WINDOW MISSED · RESET BOTH HANDS`, "#e78366");
