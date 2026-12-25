@@ -10,6 +10,8 @@
   let previousFrame = 0;
   const player = { x: WIDTH / 2, y: 366, radius: 12, angle: 0 };
   const masterBeat = { period: 2.8, phase: 0, beat: 0 };
+  let steam = 100;
+  let steamPulse = 0;
   const keys = new Set();
   const pointer = { active: false, x: WIDTH / 2, y: 366 };
   const canvas = document.getElementById("game-canvas");
@@ -57,6 +59,7 @@
   window.addEventListener("keydown", (event) => {
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(event.code)) event.preventDefault();
     keys.add(event.code);
+    if (event.code === "Space" && !event.repeat) releaseSteam();
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   window.addEventListener("blur", () => {
@@ -85,6 +88,7 @@
     pointer.x = point.x;
     pointer.y = point.y;
     canvas.setPointerCapture(event.pointerId);
+    releaseSteam();
   });
   canvas.addEventListener("pointermove", (event) => {
     if (!pointer.active) return;
@@ -182,6 +186,24 @@
     ctx.fillRect(WIDTH / 2 - 2, 520, 4, 17);
     ctx.fillStyle = "rgba(239, 189, 103, 0.5)";
     ctx.fillRect(WIDTH / 2 - 34, 565, 68, 2);
+    if (steamPulse > 0) {
+      ctx.globalAlpha = Math.min(1, steamPulse * 2.5);
+      ctx.fillStyle = "#b9e8d8";
+      for (let i = 0; i < 7; i += 1) {
+        const rise = (0.32 - steamPulse) * (90 + i * 18);
+        const drift = Math.sin(animationTime * 8 + i * 1.4) * (8 + i * 2);
+        ctx.beginPath();
+        ctx.arc(WIDTH / 2 + drift, 530 - rise, 3 + (i % 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function releaseSteam() {
+    if (gameState !== STATE.PLAYING || steam < 20) return;
+    steam -= 20;
+    steamPulse = 0.32;
   }
 
   function drawBasins() {
@@ -278,6 +300,8 @@
     animationTime += dt;
     if (gameState === STATE.PLAYING) {
       runTime += dt;
+      steam = Math.min(100, steam + dt * 12);
+      steamPulse = Math.max(0, steamPulse - dt);
       const previousBeat = masterBeat.beat;
       masterBeat.phase = (masterBeat.phase + dt / masterBeat.period) % 1;
       masterBeat.beat = Math.floor(runTime / masterBeat.period);
