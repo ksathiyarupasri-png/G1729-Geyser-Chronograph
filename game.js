@@ -11,6 +11,7 @@
   const player = { x: WIDTH / 2, y: 366, radius: 12, angle: 0 };
   const masterBeat = { period: 2.8, phase: 0, beat: 0 };
   let ambient = 0.5;
+  const pressureGate = { phase: "dormant", timer: 4.5 };
   let selectedRelay = 0;
   let relays = createRelays();
   let steam = 100;
@@ -30,6 +31,31 @@
   if (!canvas || !ctx) {
     if (status) status.textContent = "Canvas is unavailable. Try a modern browser.";
     return;
+  }
+
+  function drawPressureGate() {
+    const active = pressureGate.phase === "erupting";
+    const warning = pressureGate.phase === "telegraph";
+    if (!active && !warning) return;
+    const x = WIDTH / 2;
+    ctx.save();
+    ctx.globalAlpha = active ? 0.78 : 0.35 + Math.sin(animationTime * 16) * 0.15;
+    ctx.fillStyle = active ? "#e78366" : "#efbd67";
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = active ? 18 : 6;
+    ctx.fillRect(x - 12, 144, 24, 84);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#f0eadc";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, 151);
+    ctx.lineTo(x, 220);
+    ctx.stroke();
+    ctx.fillStyle = "#f0eadc";
+    ctx.font = "700 8px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(active ? "ROUTE BLOCKED" : "PRESSURE RISING", x, 239);
+    ctx.restore();
   }
 
   function setState(next) {
@@ -130,6 +156,7 @@
     drawMasterBeat();
     drawThermalCycle();
     drawRelays();
+    drawPressureGate();
 
     ctx.strokeStyle = "rgba(202, 220, 196, 0.045)";
     ctx.lineWidth = 1;
@@ -216,6 +243,10 @@
 
   function releaseSteam() {
     if (gameState !== STATE.PLAYING || steam < 20) return;
+    if (pressureGate.phase === "erupting") {
+      setFeedback("PRESSURE WALL · WAIT FOR THE VENT", "#e78366");
+      return;
+    }
     steam -= 20;
     steamPulse = 0.32;
     const relay = relays[selectedRelay];
@@ -432,6 +463,12 @@
         const expansionSpeed = 0.78 + ambient * 0.44;
         relay.phase = (relay.phase + dt * relay.rate * expansionSpeed / masterBeat.period) % 1;
       });
+      pressureGate.timer -= dt;
+      if (pressureGate.timer <= 0) {
+        const nextPhase = { dormant: ["telegraph", 1.25], telegraph: ["erupting", 1.8], erupting: ["cooling", 0.7], cooling: ["dormant", 4.2] }[pressureGate.phase];
+        pressureGate.phase = nextPhase[0];
+        pressureGate.timer = nextPhase[1];
+      }
       updatePlayer(dt);
     }
     draw();
