@@ -14,6 +14,7 @@
   const pressureGate = { phase: "dormant", timer: 4.5 };
   let currentLevel = 1;
   let selectedRelay = 0;
+  let pendingPairs = {};
   let tutorialStep = 0;
   let relays = createRelays();
   let steam = 100;
@@ -33,6 +34,31 @@
   if (!canvas || !ctx) {
     if (status) status.textContent = "Canvas is unavailable. Try a modern browser.";
     return;
+  }
+
+  function registerDualHit(relay) {
+    const pending = pendingPairs[relay.lane];
+    if (!pending) {
+      pendingPairs[relay.lane] = { index: selectedRelay, at: runTime };
+      relay.pending = true;
+      setFeedback(`${relay.lane} LANE · MATCH THE PARTNER BEFORE THE NEXT BEATS`, "#efbd67");
+      return;
+    }
+    if (pending.index === selectedRelay) {
+      setFeedback("PARTNER DIAL REQUIRED · SELECT THE OTHER RELAY", "#efbd67");
+      return;
+    }
+    const partner = relays[pending.index];
+    partner.pending = false;
+    delete pendingPairs[relay.lane];
+    partner.hits += 1;
+    relay.hits += 1;
+    score += 240;
+    steam = Math.min(100, steam + 14);
+    setFeedback(`${relay.lane} DUAL LOCK · BOTH HANDS SYNCHRONIZED`, "#77d6c1");
+    const nextRelay = relays.findIndex((candidate) => candidate.hits < candidate.goal);
+    if (nextRelay === -1) finishLevel();
+    else selectedRelay = nextRelay;
   }
 
   function drawTutorial() {
@@ -65,6 +91,7 @@
     if (currentLevel === 1) {
       currentLevel = 2;
       relays = createRelays();
+      pendingPairs = {};
       selectedRelay = 0;
       pressureGate.phase = "dormant";
       pressureGate.timer = 4.5;
@@ -133,6 +160,7 @@
     pressureGate.phase = "dormant";
     pressureGate.timer = 16.5;
     relays = createRelays();
+    pendingPairs = {};
     tutorialStep = 0;
     setState(STATE.PLAYING);
     if (status) status.textContent = "Calibration started.";
@@ -322,7 +350,11 @@
     }
     const difference = Math.abs(relay.phase - masterBeat.phase);
     const phaseError = Math.min(difference, 1 - difference);
-    if (phaseError <= 0.075) {
+    if (phaseError <= (currentLevel === 2 ? 0.052 : 0.075)) {
+      if (currentLevel === 2) {
+        registerDualHit(relay);
+        return;
+      }
       relay.hits += 1;
       score += Math.round(100 + (0.075 - phaseError) * 1200);
       steam = Math.min(100, steam + 9);
@@ -498,6 +530,14 @@
       ctx.beginPath();
       ctx.arc(relay.x, relay.y, 40, 0, Math.PI * 2);
       ctx.stroke();
+      if (relay.pending) {
+        ctx.strokeStyle = "#efbd67";
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.arc(relay.x, relay.y, 45, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       for (let tick = 0; tick < 8; tick += 1) {
         const angle = tick * Math.PI / 4 - Math.PI / 2;
         ctx.strokeStyle = "rgba(202, 220, 196, 0.48)";
@@ -547,6 +587,13 @@
       relays.forEach((relay) => {
         const expansionSpeed = 0.78 + ambient * 0.44;
         relay.phase = (relay.phase + dt * relay.rate * expansionSpeed / masterBeat.period) % 1;
+      });
+      Object.entries(pendingPairs).forEach(([lane, pending]) => {
+        if (runTime - pending.at > masterBeat.period * 1.75) {
+          relays[pending.index].pending = false;
+          delete pendingPairs[lane];
+          setFeedback(`${lane} PAIR WINDOW MISSED · RESET BOTH HANDS`, "#e78366");
+        }
       });
       pressureGate.timer -= dt;
       if (pressureGate.timer <= 0) {
